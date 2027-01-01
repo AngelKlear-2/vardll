@@ -1,11 +1,25 @@
 #include "gui.hpp"
+#include "config.hpp"
 #include "../core/shared_config.hpp"
 #include "imgui.h"
 #include <cmath>
 #include <algorithm>
+#include <cstring>
 
 static float menuAlpha = 0.0f;
 static float menuScale = 0.85f;
+static char profileName[64] = "default";
+static int selectedProfile = 0;
+static std::vector<std::string> profiles;
+
+// simple toast
+static char toastMsg[128] = {};
+static float toastTimer = 0.f;
+
+void ShowToast(const char* msg) {
+    strncpy(toastMsg, msg, sizeof(toastMsg) - 1);
+    toastTimer = 2.5f;
+}
 
 void InitGuiStyle() {
     ImGuiStyle& s = ImGui::GetStyle();
@@ -45,13 +59,23 @@ void RenderMenu(float deltaTime) {
 
     bool target = g_cfg->menuOpen.load();
     const float speed = 9.0f;
-    menuAlpha += ( (target?1.f:0.f) - menuAlpha ) * std::min(1.f, speed * deltaTime);
-    menuScale += ( (target?1.f:0.85f) - menuScale ) * std::min(1.f, speed * deltaTime);
+    menuAlpha += ((target ? 1.f : 0.f) - menuAlpha) * std::min(1.f, speed * deltaTime);
+    menuScale += ((target ? 1.f : 0.85f) - menuScale) * std::min(1.f, speed * deltaTime);
+
+    // toast
+    if (toastTimer > 0.f) {
+        toastTimer -= deltaTime;
+        ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, 40), ImGuiCond_Always, ImVec2(0.5f, 0.f));
+        ImGui::SetNextWindowBgAlpha(0.85f);
+        ImGui::Begin("##toast", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs);
+        ImGui::TextColored(ImVec4(0.95f, 0.4f, 0.4f, 1.f), "%s", toastMsg);
+        ImGui::End();
+    }
 
     if (menuAlpha < 0.01f && !target) return;
 
     ImGui::SetNextWindowBgAlpha(menuAlpha * 0.96f);
-    ImGui::SetNextWindowSize(ImVec2(460 * menuScale, 420 * menuScale), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(480 * menuScale, 460 * menuScale), ImGuiCond_Always);
     ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f,
                                    ImGui::GetIO().DisplaySize.y * 0.5f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -60,14 +84,14 @@ void RenderMenu(float deltaTime) {
                              ImGuiWindowFlags_NoScrollbar;
     if (!target) flags |= ImGuiWindowFlags_NoInputs;
 
-    ImGui::Begin("VarDLL  ", nullptr, flags);
+    ImGui::Begin("VarDLL", nullptr, flags);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, menuAlpha);
 
-    // status bar
+    // status
     ImGui::TextColored(g_cfg->dllAttached ? ImVec4(0.3f,1.f,0.4f,1.f) : ImVec4(1.f,0.3f,0.3f,1.f),
                        g_cfg->dllAttached ? "DLL attached" : "DLL not attached");
     ImGui::SameLine();
-    ImGui::Text(" | HP: %d | FPS: %.0f", g_cfg->localHp.load(), g_cfg->gameFps.load());
+    ImGui::Text(" | HP %d | FPS %.0f", g_cfg->localHp.load(), g_cfg->gameFps.load());
     if (g_cfg->lastTarget[0])
         ImGui::Text("Target: %s", g_cfg->lastTarget);
 
@@ -75,7 +99,7 @@ void RenderMenu(float deltaTime) {
 
     if (ImGui::BeginTabBar("##main")) {
         if (ImGui::BeginTabItem("Aimbot")) {
-            bool v = g_cfg->silentAim; if (ImGui::Checkbox("Silent Aim", &v)) g_cfg->silentAim = v;
+            bool v = g_cfg->silentAim; if (ImGui::Checkbox("Silent Aim", &v)) { g_cfg->silentAim = v; ShowToast(v ? "Silent Aim ON" : "Silent Aim OFF"); }
             v = g_cfg->aimVisibleOnly; if (ImGui::Checkbox("Visible Only", &v)) g_cfg->aimVisibleOnly = v;
             v = g_cfg->rcs; if (ImGui::Checkbox("RCS", &v)) g_cfg->rcs = v;
             v = g_cfg->triggerbot; if (ImGui::Checkbox("Triggerbot", &v)) g_cfg->triggerbot = v;
@@ -97,30 +121,64 @@ void RenderMenu(float deltaTime) {
         }
 
         if (ImGui::BeginTabItem("Visuals")) {
-            bool v = g_cfg->espEnabled; if (ImGui::Checkbox("Glow ESP", &v)) g_cfg->espEnabled = v;
-            v = g_cfg->boxEsp; if (ImGui::Checkbox("Box ESP", &v)) g_cfg->boxEsp = v;
+            bool v = g_cfg->espEnabled; if (ImGui::Checkbox("Master ESP", &v)) g_cfg->espEnabled = v;
+            v = g_cfg->boxEsp; if (ImGui::Checkbox("Box", &v)) g_cfg->boxEsp = v;
             v = g_cfg->skeletonEsp; if (ImGui::Checkbox("Skeleton", &v)) g_cfg->skeletonEsp = v;
             v = g_cfg->snaplines; if (ImGui::Checkbox("Snaplines", &v)) g_cfg->snaplines = v;
             v = g_cfg->healthBar; if (ImGui::Checkbox("Health Bar", &v)) g_cfg->healthBar = v;
-            v = g_cfg->nameTags; if (ImGui::Checkbox("Name Tags", &v)) g_cfg->nameTags = v;
+            v = g_cfg->nameTags; if (ImGui::Checkbox("Tags", &v)) g_cfg->nameTags = v;
             v = g_cfg->distanceEsp; if (ImGui::Checkbox("Distance", &v)) g_cfg->distanceEsp = v;
-            v = g_cfg->radarHack; if (ImGui::Checkbox("Radar Hack", &v)) g_cfg->radarHack = v;
+            v = g_cfg->radarHack; if (ImGui::Checkbox("Radar", &v)) g_cfg->radarHack = v;
             v = g_cfg->antiFlash; if (ImGui::Checkbox("Anti Flash", &v)) g_cfg->antiFlash = v;
 
-            ImGui::ColorEdit4("ESP Color", g_cfg->espColor, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
+            ImGui::ColorEdit4("ESP", g_cfg->espColor, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
             ImGui::ColorEdit4("Visible", g_cfg->visibleColor, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Misc")) {
-            bool v = g_cfg->bhop; if (ImGui::Checkbox("Bhop", &v)) g_cfg->bhop = v;
+            bool v = g_cfg->bhop; if (ImGui::Checkbox("Bhop", &v)) { g_cfg->bhop = v; ShowToast(v ? "Bhop ON" : "Bhop OFF"); }
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Binds")) {
-            ImGui::Text("Menu key: Insert");
-            ImGui::Text("Unload: Delete");
-            ImGui::Text("Aim key / Panic key: edit in shared config later");
+            ImGui::Text("Menu toggle : Insert");
+            ImGui::Text("Unload      : Delete");
+            ImGui::Spacing();
+            ImGui::TextDisabled("Custom aim/panic keys coming in next pass");
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Config")) {
+            ImGui::InputText("Profile", profileName, sizeof(profileName));
+            if (ImGui::Button("Save")) {
+                if (config::SaveProfile(profileName)) {
+                    ShowToast("Config saved");
+                    profiles = config::ListProfiles();
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Load")) {
+                if (config::LoadProfile(profileName))
+                    ShowToast("Config loaded");
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Refresh")) {
+                profiles = config::ListProfiles();
+            }
+
+            if (profiles.empty()) profiles = config::ListProfiles();
+
+            if (ImGui::BeginListBox("##profiles", ImVec2(-1, 120))) {
+                for (size_t i = 0; i < profiles.size(); ++i) {
+                    bool sel = (selectedProfile == (int)i);
+                    if (ImGui::Selectable(profiles[i].c_str(), sel)) {
+                        selectedProfile = (int)i;
+                        strncpy(profileName, profiles[i].c_str(), sizeof(profileName) - 1);
+                    }
+                }
+                ImGui::EndListBox();
+            }
             ImGui::EndTabItem();
         }
 

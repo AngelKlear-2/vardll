@@ -2,24 +2,30 @@
 
 CSGO Legacy (csgo_linux64) ESP + Silent Aim + full menu for Linux / CachyOS.
 
-## Features (part 2)
-- Pattern scan ready + `/proc/self/maps` module base
-- JSON offsets (`offsets.json`) — no recompile needed
-- Shared memory IPC (`/dev/shm/vardll_cfg`)
-- Glow ESP + radar + anti-flash
-- Humanized silent aim (smooth + noise)
-- RCS, FOV, bone select, target modes
-- Bhop, triggerbot stubs
-- Dear ImGui menu (Insert / Delete)
+## Status
+Part 1 — Resilience + IPC  
+Part 2 — Aimbot + ESP features  
+Part 3 — Overlay drawing + Config profiles + Toasts  
+
+## Features
+- Pattern scan ready + `/proc/self/maps`
+- JSON offsets (`offsets.json`)
+- Shared memory IPC
+- Glow + Box + Skeleton + Snaplines + Health bar + Distance
+- FOV circle on overlay
+- Humanized silent aim (smooth + noise) + RCS
+- Radar, anti-flash, bhop stub, triggerbot stub
+- Config profiles (save/load)
+- Toast notifications
+- Insert / Delete hotkeys
 - Double-inject protection
-- Logger `/tmp/vardll.log`
 
 ## Build
 ```bash
 sudo pacman -S --needed base-devel cmake glfw mesa libx11
 git clone https://github.com/AngelKlear-2/vardll.git
 cd vardll
-# place Dear ImGui sources in third_party/imgui
+# place Dear ImGui in third_party/imgui
 mkdir build && cd build
 cmake .. -DCMAKE_BUILD_TYPE=Release
 cmake --build . -j$(nproc)
@@ -27,11 +33,8 @@ cmake --build . -j$(nproc)
 
 ## Run
 ```bash
-# terminal 1 — inject
 chmod +x inject.sh
 ./inject.sh
-
-# terminal 2 — menu
 ./build/VarMenu
 ```
 

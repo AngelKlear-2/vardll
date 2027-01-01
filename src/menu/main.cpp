@@ -1,45 +1,36 @@
-// External Dear ImGui overlay for VarDLL
+// External Dear ImGui overlay + ESP drawing
 #include "gui.hpp"
-#include "shared.hpp"
+#include "overlay_draw.hpp"
+#include "../core/shared_config.hpp"
+#include "../core/memory.hpp"
+#include "../core/offsets.hpp"
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
 #include <GLFW/glfw3.h>
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
-#include <fstream>
 #include <chrono>
 #include <thread>
 #include <unistd.h>
 
-static Settings g_settings;
-
-void SaveSettings() {
-    std::ofstream f(SETTINGS_PATH, std::ios::binary);
-    if (!f) return;
-    bool esp = g_settings.espEnabled.load();
-    bool aim = g_settings.silentAimEnabled.load();
-    float fov = g_settings.aimFov.load();
-    int bone = g_settings.aimBone.load();
-    f.write(reinterpret_cast<char*>(&esp), sizeof(esp));
-    f.write(reinterpret_cast<char*>(&aim), sizeof(aim));
-    f.write(reinterpret_cast<char*>(&fov), sizeof(fov));
-    f.write(reinterpret_cast<char*>(&bone), sizeof(bone));
-}
-
-// simple key poll via X11 (works even when window not focused)
 bool IsKeyDown(KeySym key) {
     Display* dpy = XOpenDisplay(nullptr);
     if (!dpy) return false;
     char keys[32];
     XQueryKeymap(dpy, keys);
     KeyCode kc = XKeysymToKeycode(dpy, key);
-    bool down = (keys[kc / 8] & (1 << (kc % 8))) != 0;
+    bool down = kc && (keys[kc / 8] & (1 << (kc % 8)));
     XCloseDisplay(dpy);
     return down;
 }
 
 int main() {
+    if (!CreateShared()) return 1;
+    if (!g_off.Load("offsets.json")) {
+        // fallbacks already in struct
+    }
+
     if (!glfwInit()) return 1;
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -56,8 +47,6 @@ int main() {
 
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
-
-    // click-through when menu closed
     glfwSetWindowAttrib(window, GLFW_MOUSE_PASSTHROUGH, GLFW_TRUE);
 
     IMGUI_CHECKVERSION();
@@ -72,23 +61,25 @@ int main() {
 
     bool lastInsert = false;
     bool lastDelete = false;
-
     auto lastTime = std::chrono::steady_clock::now();
 
-    while (!glfwWindowShouldClose(window) && g_settings.running) {
+    // for overlay we need client base from the game process
+    // since we are external we approximate via shared status for now
+    // full external read would need process_vm_readv — kept simple
+
+    while (!glfwWindowShouldClose(window) && g_cfg->running) {
         glfwPollEvents();
 
-        // hotkeys (global via X11)
         bool insertDown = IsKeyDown(XK_Insert);
         bool deleteDown = IsKeyDown(XK_Delete);
 
         if (insertDown && !lastInsert) {
-            g_settings.menuOpen = !g_settings.menuOpen.load();
+            g_cfg->menuOpen = !g_cfg->menuOpen.load();
             glfwSetWindowAttrib(window, GLFW_MOUSE_PASSTHROUGH,
-                                g_settings.menuOpen ? GLFW_FALSE : GLFW_TRUE);
+                                g_cfg->menuOpen ? GLFW_FALSE : GLFW_TRUE);
         }
         if (deleteDown && !lastDelete) {
-            g_settings.running = false;
+            g_cfg->running = false;
             break;
         }
         lastInsert = insertDown;
@@ -102,21 +93,22 @@ int main() {
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
-        RenderMenu(g_settings, dt);
-
-        // save settings every frame (simple)
-        SaveSettings();
-
-        ImGui::Render();
+        // ESP drawing happens in injected side for now;
+        // FOV circle always available from menu side
         int w, h;
         glfwGetFramebufferSize(window, &w, &h);
+        overlay::DrawFOVCircle(g_cfg->aimFov.load(), (float)w, (float)h);
+
+        RenderMenu(dt);
+
+        ImGui::Render();
         glViewport(0, 0, w, h);
-        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        glClearColor(0.f, 0.f, 0.f, 0.f);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
         glfwSwapBuffers(window);
-        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+        std::this_thread::sleep_for(std::chrono::milliseconds(6));
     }
 
     ImGui_ImplOpenGL3_Shutdown();
