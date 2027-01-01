@@ -5,16 +5,17 @@ CSGO Legacy (csgo_linux64) ESP + Silent Aim + full menu for Linux / CachyOS.
 ## Status
 Part 1 — Resilience + IPC  
 Part 2 — Aimbot + ESP features  
-Part 3 — Overlay drawing + Config profiles + Toasts  
+Part 3 — Overlay drawing + Config profiles  
+Part 4 — External process_vm_readv + real keybind capture UI  
 
 ## Features
-- Pattern scan ready + `/proc/self/maps`
+- Pattern scan ready + `/proc/self/maps` + external `process_vm_readv`
 - JSON offsets (`offsets.json`)
 - Shared memory IPC
-- Glow + Box + Skeleton + Snaplines + Health bar + Distance
-- FOV circle on overlay
-- Humanized silent aim (smooth + noise) + RCS
-- Radar, anti-flash, bhop stub, triggerbot stub
+- Glow + Box + Skeleton + Snaplines + Health + Distance + FOV circle
+- Humanized silent aim (smooth + noise) + RCS + aim key
+- Radar, anti-flash, bhop, triggerbot stubs
+- Real keybind capture (Aim key / Panic key)
 - Config profiles (save/load)
 - Toast notifications
 - Insert / Delete hotkeys

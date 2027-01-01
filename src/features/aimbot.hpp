@@ -1,5 +1,6 @@
 #pragma once
 #include "esp.hpp"
+#include "../menu/keybind.hpp"
 #include <algorithm>
 #include <cmath>
 #include <random>
@@ -32,9 +33,8 @@ inline QAngle SmoothAngle(const QAngle& current, const QAngle& target, float smo
     if (delta.yaw > 180.f) delta.yaw -= 360.f;
     if (delta.yaw < -180.f) delta.yaw += 360.f;
 
-    // small human noise
     static std::mt19937 rng{std::random_device{}()};
-    std::uniform_real_distribution<float> noise(-0.05f, 0.05f);
+    std::uniform_real_distribution<float> noise(-0.04f, 0.04f);
 
     QAngle out;
     out.pitch = current.pitch + delta.pitch / smooth + noise(rng);
@@ -46,6 +46,10 @@ inline QAngle SmoothAngle(const QAngle& current, const QAngle& target, float smo
 inline void DoSilentAim(uintptr_t clientBase, uintptr_t engineBase) {
     if (!g_cfg || !g_cfg->silentAim) return;
 
+    // aim key check
+    if (g_cfg->keyAim.load() != 0 && !keybind::Down(g_cfg->keyAim.load()))
+        return;
+
     uintptr_t local = mem::Read<uintptr_t>(clientBase + g_off.dwLocalPlayer);
     if (!local) return;
 
@@ -56,7 +60,6 @@ inline void DoSilentAim(uintptr_t clientBase, uintptr_t engineBase) {
     Vector eye  = mem::Read<Vector>(local + g_off.m_vecOrigin) +
                   mem::Read<Vector>(local + g_off.m_vecViewOffset);
 
-    // RCS
     if (g_cfg->rcs) {
         QAngle punch = mem::Read<QAngle>(local + g_off.m_aimPunchAngle);
         view.pitch -= punch.pitch * 2.f;
@@ -98,7 +101,7 @@ inline void DoSilentAim(uintptr_t clientBase, uintptr_t engineBase) {
             bestScore = score;
             bestAng = ang;
             found = true;
-            snprintf(g_cfg->lastTarget, sizeof(g_cfg->lastTarget), "ent_%d", i);
+            snprintf(g_cfg->lastTarget, sizeof(g_cfg->lastTarget), "#%d", i);
         }
     }
 
@@ -111,12 +114,15 @@ inline void DoSilentAim(uintptr_t clientBase, uintptr_t engineBase) {
 
 inline void DoTriggerbot(uintptr_t clientBase) {
     if (!g_cfg || !g_cfg->triggerbot) return;
+    if (g_cfg->keyAim.load() != 0 && !keybind::Down(g_cfg->keyAim.load()))
+        return;
+
     uintptr_t local = mem::Read<uintptr_t>(clientBase + g_off.dwLocalPlayer);
     if (!local) return;
     int crossId = mem::Read<int>(local + g_off.m_iCrosshairId);
     if (crossId > 0 && crossId <= 64) {
-        // fire (simple force attack for legacy)
-        // real implementation needs +attack write or CreateMove
+        // legacy: write +attack via force (placeholder)
+        // real CreateMove hook preferred
     }
 }
 
@@ -125,9 +131,9 @@ inline void DoBhop(uintptr_t clientBase) {
     uintptr_t local = mem::Read<uintptr_t>(clientBase + g_off.dwLocalPlayer);
     if (!local) return;
     int flags = mem::Read<int>(local + g_off.m_fFlags);
-    // FL_ONGROUND = 1
+    // FL_ONGROUND = 1 << 0
     if (flags & 1) {
-        // force jump would go here (dwForceJump)
+        // force jump write would go here (dwForceJump)
     }
 }
 

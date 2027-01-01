@@ -1,5 +1,6 @@
 #include "gui.hpp"
 #include "config.hpp"
+#include "keybind.hpp"
 #include "../core/shared_config.hpp"
 #include "imgui.h"
 #include <cmath>
@@ -12,13 +13,15 @@ static char profileName[64] = "default";
 static int selectedProfile = 0;
 static std::vector<std::string> profiles;
 
-// simple toast
 static char toastMsg[128] = {};
 static float toastTimer = 0.f;
 
+static bool waitingAimKey = false;
+static bool waitingPanicKey = false;
+
 void ShowToast(const char* msg) {
     strncpy(toastMsg, msg, sizeof(toastMsg) - 1);
-    toastTimer = 2.5f;
+    toastTimer = 2.2f;
 }
 
 void InitGuiStyle() {
@@ -57,12 +60,29 @@ void InitGuiStyle() {
 void RenderMenu(float deltaTime) {
     if (!g_cfg) return;
 
+    // capture key if waiting
+    if (waitingAimKey) {
+        int k = keybind::Capture();
+        if (k) {
+            g_cfg->keyAim = k;
+            waitingAimKey = false;
+            ShowToast("Aim key set");
+        }
+    }
+    if (waitingPanicKey) {
+        int k = keybind::Capture();
+        if (k) {
+            g_cfg->keyPanic = k;
+            waitingPanicKey = false;
+            ShowToast("Panic key set");
+        }
+    }
+
     bool target = g_cfg->menuOpen.load();
     const float speed = 9.0f;
     menuAlpha += ((target ? 1.f : 0.f) - menuAlpha) * std::min(1.f, speed * deltaTime);
     menuScale += ((target ? 1.f : 0.85f) - menuScale) * std::min(1.f, speed * deltaTime);
 
-    // toast
     if (toastTimer > 0.f) {
         toastTimer -= deltaTime;
         ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, 40), ImGuiCond_Always, ImVec2(0.5f, 0.f));
@@ -75,7 +95,7 @@ void RenderMenu(float deltaTime) {
     if (menuAlpha < 0.01f && !target) return;
 
     ImGui::SetNextWindowBgAlpha(menuAlpha * 0.96f);
-    ImGui::SetNextWindowSize(ImVec2(480 * menuScale, 460 * menuScale), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(490 * menuScale, 480 * menuScale), ImGuiCond_Always);
     ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f,
                                    ImGui::GetIO().DisplaySize.y * 0.5f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -87,7 +107,6 @@ void RenderMenu(float deltaTime) {
     ImGui::Begin("VarDLL", nullptr, flags);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, menuAlpha);
 
-    // status
     ImGui::TextColored(g_cfg->dllAttached ? ImVec4(0.3f,1.f,0.4f,1.f) : ImVec4(1.f,0.3f,0.3f,1.f),
                        g_cfg->dllAttached ? "DLL attached" : "DLL not attached");
     ImGui::SameLine();
@@ -142,10 +161,34 @@ void RenderMenu(float deltaTime) {
         }
 
         if (ImGui::BeginTabItem("Binds")) {
-            ImGui::Text("Menu toggle : Insert");
-            ImGui::Text("Unload      : Delete");
+            ImGui::Text("Menu   : Insert");
+            ImGui::Text("Unload : Delete");
             ImGui::Spacing();
-            ImGui::TextDisabled("Custom aim/panic keys coming in next pass");
+
+            ImGui::Text("Aim key:");
+            ImGui::SameLine();
+            if (waitingAimKey) {
+                ImGui::Button("... press key ...", ImVec2(140, 0));
+            } else {
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%s", keybind::Name(g_cfg->keyAim.load()));
+                if (ImGui::Button(buf, ImVec2(140, 0))) waitingAimKey = true;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Clear##aim")) { g_cfg->keyAim = 0; ShowToast("Aim key cleared"); }
+
+            ImGui::Text("Panic key:");
+            ImGui::SameLine();
+            if (waitingPanicKey) {
+                ImGui::Button("... press key ...", ImVec2(140, 0));
+            } else {
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%s", keybind::Name(g_cfg->keyPanic.load()));
+                if (ImGui::Button(buf, ImVec2(140, 0))) waitingPanicKey = true;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Clear##panic")) { g_cfg->keyPanic = 0; ShowToast("Panic key cleared"); }
+
             ImGui::EndTabItem();
         }
 
@@ -163,9 +206,7 @@ void RenderMenu(float deltaTime) {
                     ShowToast("Config loaded");
             }
             ImGui::SameLine();
-            if (ImGui::Button("Refresh")) {
-                profiles = config::ListProfiles();
-            }
+            if (ImGui::Button("Refresh")) profiles = config::ListProfiles();
 
             if (profiles.empty()) profiles = config::ListProfiles();
 
