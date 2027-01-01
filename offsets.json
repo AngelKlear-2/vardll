@@ -1,0 +1,19 @@
+{
+  "dwClientState": 5890460,
+  "dwLocalPlayer": 14592612,
+  "dwEntityList": 81706876,
+  "dwGlowObjectManager": 87308760,
+  "dwViewMatrix": 81616388,
+  "dwClientState_ViewAngles": 19856,
+  "m_iHealth": 256,
+  "m_iTeamNum": 244,
+  "m_vecOrigin": 312,
+  "m_dwBoneMatrix": 9896,
+  "m_bDormant": 237,
+  "m_iGlowIndex": 42040,
+  "m_flFlashDuration": 66672,
+  "m_aimPunchAngle": 12348,
+  "m_fFlags": 260,
+  "m_bSpotted": 2365,
+  "m_iCrosshairId": 71736
+}

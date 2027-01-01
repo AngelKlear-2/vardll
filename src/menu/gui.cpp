@@ -1,115 +1,129 @@
 #include "gui.hpp"
+#include "../core/shared_config.hpp"
 #include "imgui.h"
 #include <cmath>
 #include <algorithm>
 
 static float menuAlpha = 0.0f;
 static float menuScale = 0.85f;
-static bool  targetOpen = false;
 
 void InitGuiStyle() {
-    ImGuiStyle& style = ImGui::GetStyle();
-    style.WindowRounding = 12.0f;
-    style.ChildRounding = 8.0f;
-    style.FrameRounding = 6.0f;
-    style.PopupRounding = 8.0f;
-    style.ScrollbarRounding = 8.0f;
-    style.GrabRounding = 6.0f;
-    style.TabRounding = 6.0f;
-    style.WindowPadding = ImVec2(16, 16);
-    style.FramePadding = ImVec2(10, 6);
-    style.ItemSpacing = ImVec2(10, 8);
-    style.WindowBorderSize = 0.0f;
-    style.FrameBorderSize = 0.0f;
+    ImGuiStyle& s = ImGui::GetStyle();
+    s.WindowRounding = 12.f;
+    s.ChildRounding = 8.f;
+    s.FrameRounding = 6.f;
+    s.GrabRounding = 6.f;
+    s.TabRounding = 6.f;
+    s.WindowPadding = ImVec2(14, 14);
+    s.FramePadding = ImVec2(8, 5);
+    s.ItemSpacing = ImVec2(8, 6);
+    s.WindowBorderSize = 0.f;
 
-    ImVec4* c = style.Colors;
-    c[ImGuiCol_WindowBg]           = ImVec4(0.08f, 0.08f, 0.10f, 0.94f);
-    c[ImGuiCol_ChildBg]            = ImVec4(0.10f, 0.10f, 0.13f, 0.80f);
-    c[ImGuiCol_PopupBg]            = ImVec4(0.10f, 0.10f, 0.12f, 0.96f);
-    c[ImGuiCol_Border]             = ImVec4(0.25f, 0.25f, 0.30f, 0.40f);
-    c[ImGuiCol_FrameBg]            = ImVec4(0.15f, 0.15f, 0.18f, 1.00f);
-    c[ImGuiCol_FrameBgHovered]     = ImVec4(0.20f, 0.20f, 0.25f, 1.00f);
-    c[ImGuiCol_FrameBgActive]      = ImVec4(0.25f, 0.25f, 0.30f, 1.00f);
-    c[ImGuiCol_TitleBg]            = ImVec4(0.08f, 0.08f, 0.10f, 1.00f);
-    c[ImGuiCol_TitleBgActive]      = ImVec4(0.12f, 0.12f, 0.15f, 1.00f);
-    c[ImGuiCol_CheckMark]          = ImVec4(0.95f, 0.35f, 0.40f, 1.00f);
-    c[ImGuiCol_SliderGrab]         = ImVec4(0.90f, 0.30f, 0.35f, 1.00f);
-    c[ImGuiCol_SliderGrabActive]   = ImVec4(1.00f, 0.40f, 0.45f, 1.00f);
-    c[ImGuiCol_Button]             = ImVec4(0.90f, 0.25f, 0.30f, 0.70f);
-    c[ImGuiCol_ButtonHovered]      = ImVec4(0.95f, 0.35f, 0.40f, 0.90f);
-    c[ImGuiCol_ButtonActive]       = ImVec4(1.00f, 0.45f, 0.50f, 1.00f);
-    c[ImGuiCol_Header]             = ImVec4(0.90f, 0.25f, 0.30f, 0.40f);
-    c[ImGuiCol_HeaderHovered]      = ImVec4(0.90f, 0.25f, 0.30f, 0.60f);
-    c[ImGuiCol_HeaderActive]       = ImVec4(0.90f, 0.25f, 0.30f, 0.80f);
-    c[ImGuiCol_Tab]                = ImVec4(0.15f, 0.15f, 0.18f, 1.00f);
-    c[ImGuiCol_TabHovered]         = ImVec4(0.90f, 0.30f, 0.35f, 0.70f);
-    c[ImGuiCol_TabActive]          = ImVec4(0.90f, 0.25f, 0.30f, 0.90f);
-    c[ImGuiCol_Text]               = ImVec4(0.95f, 0.95f, 0.97f, 1.00f);
+    ImVec4* c = s.Colors;
+    c[ImGuiCol_WindowBg]        = ImVec4(0.07f, 0.07f, 0.09f, 0.96f);
+    c[ImGuiCol_ChildBg]         = ImVec4(0.09f, 0.09f, 0.11f, 0.70f);
+    c[ImGuiCol_FrameBg]         = ImVec4(0.14f, 0.14f, 0.17f, 1.f);
+    c[ImGuiCol_FrameBgHovered]  = ImVec4(0.20f, 0.20f, 0.24f, 1.f);
+    c[ImGuiCol_FrameBgActive]   = ImVec4(0.25f, 0.25f, 0.30f, 1.f);
+    c[ImGuiCol_CheckMark]       = ImVec4(0.95f, 0.32f, 0.38f, 1.f);
+    c[ImGuiCol_SliderGrab]      = ImVec4(0.90f, 0.28f, 0.34f, 1.f);
+    c[ImGuiCol_SliderGrabActive]= ImVec4(1.00f, 0.40f, 0.45f, 1.f);
+    c[ImGuiCol_Button]          = ImVec4(0.90f, 0.25f, 0.30f, 0.65f);
+    c[ImGuiCol_ButtonHovered]   = ImVec4(0.95f, 0.35f, 0.40f, 0.85f);
+    c[ImGuiCol_ButtonActive]    = ImVec4(1.00f, 0.45f, 0.50f, 1.f);
+    c[ImGuiCol_Header]          = ImVec4(0.90f, 0.25f, 0.30f, 0.35f);
+    c[ImGuiCol_HeaderHovered]   = ImVec4(0.90f, 0.25f, 0.30f, 0.55f);
+    c[ImGuiCol_HeaderActive]    = ImVec4(0.90f, 0.25f, 0.30f, 0.75f);
+    c[ImGuiCol_Tab]             = ImVec4(0.12f, 0.12f, 0.15f, 1.f);
+    c[ImGuiCol_TabHovered]      = ImVec4(0.90f, 0.30f, 0.35f, 0.70f);
+    c[ImGuiCol_TabActive]       = ImVec4(0.90f, 0.25f, 0.30f, 0.90f);
+    c[ImGuiCol_Text]            = ImVec4(0.95f, 0.95f, 0.97f, 1.f);
 }
 
-void RenderMenu(Settings& settings, float deltaTime) {
-    targetOpen = settings.menuOpen.load();
+void RenderMenu(float deltaTime) {
+    if (!g_cfg) return;
 
-    // smooth fade + scale animation
-    const float speed = 8.0f;
-    float targetA = targetOpen ? 1.0f : 0.0f;
-    float targetS = targetOpen ? 1.0f : 0.85f;
+    bool target = g_cfg->menuOpen.load();
+    const float speed = 9.0f;
+    menuAlpha += ( (target?1.f:0.f) - menuAlpha ) * std::min(1.f, speed * deltaTime);
+    menuScale += ( (target?1.f:0.85f) - menuScale ) * std::min(1.f, speed * deltaTime);
 
-    menuAlpha += (targetA - menuAlpha) * std::min(1.0f, speed * deltaTime);
-    menuScale += (targetS - menuScale) * std::min(1.0f, speed * deltaTime);
+    if (menuAlpha < 0.01f && !target) return;
 
-    if (menuAlpha < 0.01f && !targetOpen) return;
-
-    ImGui::SetNextWindowBgAlpha(menuAlpha * 0.94f);
-    ImGui::SetNextWindowSize(ImVec2(420 * menuScale, 380 * menuScale), ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(menuAlpha * 0.96f);
+    ImGui::SetNextWindowSize(ImVec2(460 * menuScale, 420 * menuScale), ImGuiCond_Always);
     ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f,
                                    ImGui::GetIO().DisplaySize.y * 0.5f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
 
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
-                             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-    if (!targetOpen) flags |= ImGuiWindowFlags_NoInputs;
+                             ImGuiWindowFlags_NoScrollbar;
+    if (!target) flags |= ImGuiWindowFlags_NoInputs;
 
-    ImGui::Begin("VarDLL", nullptr, flags);
-
+    ImGui::Begin("VarDLL  ", nullptr, flags);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, menuAlpha);
 
-    if (ImGui::BeginTabBar("##tabs", ImGuiTabBarFlags_None)) {
+    // status bar
+    ImGui::TextColored(g_cfg->dllAttached ? ImVec4(0.3f,1.f,0.4f,1.f) : ImVec4(1.f,0.3f,0.3f,1.f),
+                       g_cfg->dllAttached ? "DLL attached" : "DLL not attached");
+    ImGui::SameLine();
+    ImGui::Text(" | HP: %d | FPS: %.0f", g_cfg->localHp.load(), g_cfg->gameFps.load());
+    if (g_cfg->lastTarget[0])
+        ImGui::Text("Target: %s", g_cfg->lastTarget);
+
+    ImGui::Separator();
+
+    if (ImGui::BeginTabBar("##main")) {
         if (ImGui::BeginTabItem("Aimbot")) {
-            bool silent = settings.silentAimEnabled.load();
-            if (ImGui::Checkbox("Silent Aim", &silent))
-                settings.silentAimEnabled = silent;
+            bool v = g_cfg->silentAim; if (ImGui::Checkbox("Silent Aim", &v)) g_cfg->silentAim = v;
+            v = g_cfg->aimVisibleOnly; if (ImGui::Checkbox("Visible Only", &v)) g_cfg->aimVisibleOnly = v;
+            v = g_cfg->rcs; if (ImGui::Checkbox("RCS", &v)) g_cfg->rcs = v;
+            v = g_cfg->triggerbot; if (ImGui::Checkbox("Triggerbot", &v)) g_cfg->triggerbot = v;
 
-            float fov = settings.aimFov.load();
-            if (ImGui::SliderFloat("FOV", &fov, 0.5f, 30.0f, "%.1f"))
-                settings.aimFov = fov;
+            float f = g_cfg->aimFov; if (ImGui::SliderFloat("FOV", &f, 0.5f, 20.f, "%.1f")) g_cfg->aimFov = f;
+            f = g_cfg->aimSmooth; if (ImGui::SliderFloat("Smooth", &f, 1.f, 15.f, "%.1f")) g_cfg->aimSmooth = f;
 
-            int bone = settings.aimBone.load();
-            const char* bones[] = { "Head", "Neck", "Chest", "Pelvis" };
-            int boneIdx = (bone == 8) ? 0 : (bone == 7) ? 1 : (bone == 6) ? 2 : 3;
-            if (ImGui::Combo("Bone", &boneIdx, bones, 4)) {
-                settings.aimBone = (boneIdx == 0) ? 8 : (boneIdx == 1) ? 7 : (boneIdx == 2) ? 6 : 0;
-            }
+            int bone = g_cfg->aimBone;
+            const char* bones[] = {"Head","Neck","Chest","Pelvis"};
+            int idx = (bone==8)?0:(bone==7)?1:(bone==6)?2:3;
+            if (ImGui::Combo("Bone", &idx, bones, 4))
+                g_cfg->aimBone = (idx==0)?8:(idx==1)?7:(idx==2)?6:0;
+
+            int mode = g_cfg->targetMode;
+            const char* modes[] = {"Closest Crosshair","Lowest HP","Closest Distance"};
+            if (ImGui::Combo("Target", &mode, modes, 3)) g_cfg->targetMode = mode;
+
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Visuals")) {
-            bool esp = settings.espEnabled.load();
-            if (ImGui::Checkbox("Glow ESP", &esp))
-                settings.espEnabled = esp;
+            bool v = g_cfg->espEnabled; if (ImGui::Checkbox("Glow ESP", &v)) g_cfg->espEnabled = v;
+            v = g_cfg->boxEsp; if (ImGui::Checkbox("Box ESP", &v)) g_cfg->boxEsp = v;
+            v = g_cfg->skeletonEsp; if (ImGui::Checkbox("Skeleton", &v)) g_cfg->skeletonEsp = v;
+            v = g_cfg->snaplines; if (ImGui::Checkbox("Snaplines", &v)) g_cfg->snaplines = v;
+            v = g_cfg->healthBar; if (ImGui::Checkbox("Health Bar", &v)) g_cfg->healthBar = v;
+            v = g_cfg->nameTags; if (ImGui::Checkbox("Name Tags", &v)) g_cfg->nameTags = v;
+            v = g_cfg->distanceEsp; if (ImGui::Checkbox("Distance", &v)) g_cfg->distanceEsp = v;
+            v = g_cfg->radarHack; if (ImGui::Checkbox("Radar Hack", &v)) g_cfg->radarHack = v;
+            v = g_cfg->antiFlash; if (ImGui::Checkbox("Anti Flash", &v)) g_cfg->antiFlash = v;
 
-            ImGui::ColorEdit4("ESP Color", settings.espColor,
-                              ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
+            ImGui::ColorEdit4("ESP Color", g_cfg->espColor, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
+            ImGui::ColorEdit4("Visible", g_cfg->visibleColor, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
             ImGui::EndTabItem();
         }
 
         if (ImGui::BeginTabItem("Misc")) {
-            ImGui::Text("Insert  - toggle menu");
-            ImGui::Text("Delete  - quit overlay");
-            ImGui::Separator();
-            ImGui::TextColored(ImVec4(0.9f, 0.3f, 0.35f, 1.0f), "VarDLL  •  absolute gorilla");
+            bool v = g_cfg->bhop; if (ImGui::Checkbox("Bhop", &v)) g_cfg->bhop = v;
             ImGui::EndTabItem();
         }
+
+        if (ImGui::BeginTabItem("Binds")) {
+            ImGui::Text("Menu key: Insert");
+            ImGui::Text("Unload: Delete");
+            ImGui::Text("Aim key / Panic key: edit in shared config later");
+            ImGui::EndTabItem();
+        }
+
         ImGui::EndTabBar();
     }
 

@@ -1,198 +1,77 @@
-// VarDLL.cpp - injected ESP + Silent Aim
-#include "offsets.hpp"
-#include "menu/shared.hpp"
-#include <cstdint>
-#include <cmath>
-#include <cstring>
-#include <dlfcn.h>
-#include <link.h>
-#include <unistd.h>
+// VarDLL.cpp - injected core
+#include "core/memory.hpp"
+#include "core/offsets.hpp"
+#include "core/shared_config.hpp"
+#include "core/logger.hpp"
+#include "features/esp.hpp"
+#include "features/aimbot.hpp"
 #include <pthread.h>
-#include <fstream>
-#include <atomic>
+#include <unistd.h>
+#include <dlfcn.h>
 
-using namespace std;
-
-struct Vector {
-    float x, y, z;
-    Vector() : x(0), y(0), z(0) {}
-    Vector(float X, float Y, float Z) : x(X), y(Y), z(Z) {}
-    Vector operator-(const Vector& o) const { return {x-o.x, y-o.y, z-o.z}; }
-    float Length() const { return sqrtf(x*x + y*y + z*z); }
-};
-
-struct QAngle {
-    float pitch, yaw, roll;
-};
-
-struct Matrix3x4 {
-    float m[3][4];
-};
-
-struct GlowObjectDefinition {
-    void* entity;
-    float r, g, b, a;
-    uint8_t pad[16];
-    bool renderWhenOccluded;
-    bool renderWhenUnoccluded;
-    bool fullBloom;
-    uint8_t pad2[5];
-    int glowStyle;
-};
-
-uintptr_t clientBase = 0;
-uintptr_t engineBase = 0;
-Settings g_settings;
-
-uintptr_t GetModuleBase(const char* name) {
-    void* handle = dlopen(name, RTLD_NOLOAD | RTLD_NOW);
-    if (!handle) return 0;
-    struct link_map* map = nullptr;
-    dlinfo(handle, RTLD_DI_LINKMAP, &map);
-    dlclose(handle);
-    return map ? (uintptr_t)map->l_addr : 0;
-}
-
-template<typename T>
-T Read(uintptr_t addr) { return *reinterpret_cast<T*>(addr); }
-
-template<typename T>
-void Write(uintptr_t addr, T val) { *reinterpret_cast<T*>(addr) = val; }
-
-Vector GetBonePos(uintptr_t entity, int bone) {
-    uintptr_t boneMatrix = Read<uintptr_t>(entity + Offsets::m_dwBoneMatrix);
-    if (!boneMatrix) return {};
-    Matrix3x4 mat = Read<Matrix3x4>(boneMatrix + 0x30 * bone);
-    return {mat.m[0][3], mat.m[1][3], mat.m[2][3]};
-}
-
-float GetFov(const QAngle& view, const QAngle& aim) {
-    float dp = aim.pitch - view.pitch;
-    float dy = aim.yaw - view.yaw;
-    if (dy > 180.f) dy -= 360.f;
-    if (dy < -180.f) dy += 360.f;
-    return sqrtf(dp*dp + dy*dy);
-}
-
-QAngle CalcAngle(const Vector& src, const Vector& dst) {
-    Vector delta = dst - src;
-    float hyp = sqrtf(delta.x*delta.x + delta.y*delta.y);
-    QAngle ang;
-    ang.pitch = -atan2f(delta.z, hyp) * (180.f / 3.14159265f);
-    ang.yaw   =  atan2f(delta.y, delta.x) * (180.f / 3.14159265f);
-    ang.roll  = 0.f;
-    return ang;
-}
-
-void LoadSettings() {
-    ifstream f(SETTINGS_PATH, ios::binary);
-    if (!f) return;
-    // simple binary dump of the atomics we care about
-    bool esp, aim;
-    float fov;
-    int bone;
-    f.read(reinterpret_cast<char*>(&esp), sizeof(esp));
-    f.read(reinterpret_cast<char*>(&aim), sizeof(aim));
-    f.read(reinterpret_cast<char*>(&fov), sizeof(fov));
-    f.read(reinterpret_cast<char*>(&bone), sizeof(bone));
-    if (f) {
-        g_settings.espEnabled = esp;
-        g_settings.silentAimEnabled = aim;
-        g_settings.aimFov = fov;
-        g_settings.aimBone = bone;
-    }
-}
-
-void DoGlow() {
-    if (!g_settings.espEnabled) return;
-    uintptr_t local = Read<uintptr_t>(clientBase + Offsets::dwLocalPlayer);
-    if (!local) return;
-    int localTeam = Read<int>(local + Offsets::m_iTeamNum);
-
-    uintptr_t glowMgr = Read<uintptr_t>(clientBase + Offsets::dwGlowObjectManager);
-    if (!glowMgr) return;
-
-    for (int i = 1; i <= 64; ++i) {
-        uintptr_t ent = Read<uintptr_t>(clientBase + Offsets::dwEntityList + i * 0x10);
-        if (!ent || ent == local) continue;
-        if (Read<bool>(ent + Offsets::m_bDormant)) continue;
-        int hp = Read<int>(ent + Offsets::m_iHealth);
-        if (hp <= 0) continue;
-        int team = Read<int>(ent + Offsets::m_iTeamNum);
-        if (team == localTeam) continue;
-
-        int glowIdx = Read<int>(ent + Offsets::m_iGlowIndex);
-        auto* glow = reinterpret_cast<GlowObjectDefinition*>(glowMgr + glowIdx * 0x38);
-        if (!glow) continue;
-
-        glow->r = g_settings.espColor[0];
-        glow->g = g_settings.espColor[1];
-        glow->b = g_settings.espColor[2];
-        glow->a = g_settings.espColor[3];
-        glow->renderWhenOccluded = true;
-        glow->renderWhenUnoccluded = false;
-        glow->fullBloom = false;
-    }
-}
-
-void DoSilentAim() {
-    if (!g_settings.silentAimEnabled) return;
-
-    uintptr_t local = Read<uintptr_t>(clientBase + Offsets::dwLocalPlayer);
-    if (!local) return;
-
-    uintptr_t clientState = Read<uintptr_t>(engineBase + Offsets::dwClientState);
-    if (!clientState) return;
-
-    QAngle viewAngles = Read<QAngle>(clientState + Offsets::dwClientState_ViewAngles);
-    Vector eyePos = Read<Vector>(local + Offsets::m_vecOrigin) + Read<Vector>(local + Offsets::m_vecViewOffset);
-
-    float bestFov = g_settings.aimFov.load();
-    QAngle bestAng{};
-    bool found = false;
-    int localTeam = Read<int>(local + Offsets::m_iTeamNum);
-
-    for (int i = 1; i <= 64; ++i) {
-        uintptr_t ent = Read<uintptr_t>(clientBase + Offsets::dwEntityList + i * 0x10);
-        if (!ent || ent == local) continue;
-        if (Read<bool>(ent + Offsets::m_bDormant)) continue;
-        int hp = Read<int>(ent + Offsets::m_iHealth);
-        if (hp <= 0) continue;
-        int team = Read<int>(ent + Offsets::m_iTeamNum);
-        if (team == localTeam) continue;
-
-        Vector head = GetBonePos(ent, g_settings.aimBone.load());
-        if (head.Length() < 1.f) continue;
-
-        QAngle ang = CalcAngle(eyePos, head);
-        float fov = GetFov(viewAngles, ang);
-        if (fov < bestFov) {
-            bestFov = fov;
-            bestAng = ang;
-            found = true;
-        }
-    }
-
-    if (found) {
-        Write<QAngle>(clientState + Offsets::dwClientState_ViewAngles, bestAng);
-    }
-}
+static uintptr_t clientBase = 0;
+static uintptr_t engineBase = 0;
 
 void MainThread() {
-    clientBase = GetModuleBase("client_client.so");
-    engineBase = GetModuleBase("engine_client.so");
-    if (!clientBase || !engineBase) return;
-
-    while (g_settings.running) {
-        LoadSettings();
-        DoGlow();
-        DoSilentAim();
-        usleep(2000);
+    if (!CreateShared()) {
+        g_log.error("shared mem failed");
+        return;
     }
+    g_cfg->dllAttached = true;
+
+    // load offsets
+    if (!g_off.Load("offsets.json")) {
+        g_log.warn("offsets.json missing or invalid - using built-in fallbacks");
+        // fallback legacy values
+        g_off.dwClientState = 0x59F19C;
+        g_off.dwLocalPlayer = 0xDEA964;
+        g_off.dwEntityList = 0x4DFFF7C;
+        g_off.dwGlowObjectManager = 0x535A9D8;
+        g_off.dwViewMatrix = 0x4DF0D84;
+        g_off.dwClientState_ViewAngles = 0x4D90;
+    }
+
+    auto modClient = mem::GetModule("client_client.so");
+    auto modEngine = mem::GetModule("engine_client.so");
+    clientBase = modClient.base;
+    engineBase = modEngine.base;
+
+    if (!clientBase || !engineBase) {
+        g_log.error("modules not found");
+        return;
+    }
+    g_log.info("client base: " + std::to_string(clientBase));
+    g_log.info("engine base: " + std::to_string(engineBase));
+
+    // simple validation
+    if (!mem::Validate(clientBase + g_off.dwLocalPlayer, "\x00", 1)) {
+        // just existence check, real sig later
+    }
+
+    while (g_cfg && g_cfg->running) {
+        features::DoGlow(clientBase);
+        features::DoAntiFlash(clientBase);
+        features::DoSilentAim(clientBase, engineBase);
+        features::DoTriggerbot(clientBase);
+        features::DoBhop(clientBase);
+
+        // update status
+        uintptr_t local = mem::Read<uintptr_t>(clientBase + g_off.dwLocalPlayer);
+        if (local)
+            g_cfg->localHp = mem::Read<int>(local + g_off.m_iHealth);
+
+        usleep(1500);
+    }
+
+    g_cfg->dllAttached = false;
 }
 
 __attribute__((constructor))
 void OnLoad() {
+    // double inject guard
+    if (getenv("VARDLL_LOADED")) return;
+    setenv("VARDLL_LOADED", "1", 1);
+
     pthread_t t;
     pthread_create(&t, nullptr, [](void*) -> void* {
         MainThread();
@@ -203,5 +82,5 @@ void OnLoad() {
 
 __attribute__((destructor))
 void OnUnload() {
-    g_settings.running = false;
+    if (g_cfg) g_cfg->running = false;
 }
