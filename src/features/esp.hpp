@@ -5,6 +5,8 @@
 #include <cmath>
 #include <vector>
 
+namespace features {
+
 struct Vector {
     float x=0, y=0, z=0;
     Vector() = default;
@@ -33,8 +35,6 @@ struct GlowObjectDefinition {
     int glowStyle;
 };
 
-namespace features {
-
 inline Vector GetBonePos(uintptr_t ent, int bone) {
     uintptr_t bm = mem::Read<uintptr_t>(ent + g_off.m_dwBoneMatrix);
     if (!bm) return {};
@@ -61,7 +61,6 @@ inline void DoGlow(uintptr_t clientBase) {
         int team = mem::Read<int>(ent + g_off.m_iTeamNum);
         if (team == localTeam) continue;
 
-        // radar
         if (g_cfg->radarHack)
             mem::Write(ent + g_off.m_bSpotted, true);
 

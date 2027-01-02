@@ -6,6 +6,8 @@
 #include <cmath>
 #include <algorithm>
 #include <cstring>
+#include <vector>
+#include <string>
 
 static float menuAlpha = 0.0f;
 static float menuScale = 0.85f;
@@ -53,14 +55,17 @@ void InitGuiStyle() {
     c[ImGuiCol_HeaderActive]    = ImVec4(0.90f, 0.25f, 0.30f, 0.75f);
     c[ImGuiCol_Tab]             = ImVec4(0.12f, 0.12f, 0.15f, 1.f);
     c[ImGuiCol_TabHovered]      = ImVec4(0.90f, 0.30f, 0.35f, 0.70f);
+#ifdef ImGuiCol_TabSelected
+    c[ImGuiCol_TabSelected]     = ImVec4(0.90f, 0.25f, 0.30f, 0.90f);
+#else
     c[ImGuiCol_TabActive]       = ImVec4(0.90f, 0.25f, 0.30f, 0.90f);
+#endif
     c[ImGuiCol_Text]            = ImVec4(0.95f, 0.95f, 0.97f, 1.f);
 }
 
 void RenderMenu(float deltaTime) {
     if (!g_cfg) return;
 
-    // capture key if waiting
     if (waitingAimKey) {
         int k = keybind::Capture();
         if (k) {

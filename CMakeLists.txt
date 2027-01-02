@@ -8,23 +8,25 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # ---- Injected shared lib ----
 add_library(VarDLL SHARED
     src/VarDLL.cpp
-    src/offsets.hpp
+    src/core/offsets.cpp
 )
-target_include_directories(VarDLL PRIVATE src)
-target_compile_options(VarDLL PRIVATE -O2 -fPIC)
-target_link_libraries(VarDLL PRIVATE dl pthread)
+target_include_directories(VarDLL PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+)
+target_compile_options(VarDLL PRIVATE -O2 -fPIC -Wall)
+target_link_libraries(VarDLL PRIVATE dl pthread rt)
 
 # ---- External ImGui menu ----
 find_package(OpenGL REQUIRED)
 find_package(glfw3 REQUIRED)
 find_package(X11 REQUIRED)
 
-# Dear ImGui sources (you must place them in third_party/imgui or adjust path)
 set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/third_party/imgui)
 
 add_executable(VarMenu
     src/menu/main.cpp
     src/menu/gui.cpp
+    src/core/offsets.cpp
     ${IMGUI_DIR}/imgui.cpp
     ${IMGUI_DIR}/imgui_draw.cpp
     ${IMGUI_DIR}/imgui_tables.cpp
@@ -34,8 +36,8 @@ add_executable(VarMenu
 )
 
 target_include_directories(VarMenu PRIVATE
-    src
-    src/menu
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/src/menu
     ${IMGUI_DIR}
     ${IMGUI_DIR}/backends
 )
@@ -46,6 +48,7 @@ target_link_libraries(VarMenu PRIVATE
     X11
     ${CMAKE_DL_LIBS}
     pthread
+    rt
 )
 
-target_compile_definitions(VarMenu PRIVATE IMGUI_IMPL_OPENGL_LOADER_GL3W)
+target_compile_options(VarMenu PRIVATE -O2 -Wall)

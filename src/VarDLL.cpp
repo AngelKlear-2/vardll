@@ -8,6 +8,8 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <dlfcn.h>
+#include <cstdlib>
+#include <string>
 
 static uintptr_t clientBase = 0;
 static uintptr_t engineBase = 0;
@@ -19,10 +21,8 @@ void MainThread() {
     }
     g_cfg->dllAttached = true;
 
-    // load offsets
     if (!g_off.Load("offsets.json")) {
         g_log.warn("offsets.json missing or invalid - using built-in fallbacks");
-        // fallback legacy values
         g_off.dwClientState = 0x59F19C;
         g_off.dwLocalPlayer = 0xDEA964;
         g_off.dwEntityList = 0x4DFFF7C;
@@ -43,11 +43,6 @@ void MainThread() {
     g_log.info("client base: " + std::to_string(clientBase));
     g_log.info("engine base: " + std::to_string(engineBase));
 
-    // simple validation
-    if (!mem::Validate(clientBase + g_off.dwLocalPlayer, "\x00", 1)) {
-        // just existence check, real sig later
-    }
-
     while (g_cfg && g_cfg->running) {
         features::DoGlow(clientBase);
         features::DoAntiFlash(clientBase);
@@ -55,7 +50,6 @@ void MainThread() {
         features::DoTriggerbot(clientBase);
         features::DoBhop(clientBase);
 
-        // update status
         uintptr_t local = mem::Read<uintptr_t>(clientBase + g_off.dwLocalPlayer);
         if (local)
             g_cfg->localHp = mem::Read<int>(local + g_off.m_iHealth);
@@ -68,7 +62,6 @@ void MainThread() {
 
 __attribute__((constructor))
 void OnLoad() {
-    // double inject guard
     if (getenv("VARDLL_LOADED")) return;
     setenv("VARDLL_LOADED", "1", 1);
 

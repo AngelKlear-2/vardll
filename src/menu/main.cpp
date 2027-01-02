@@ -1,8 +1,7 @@
-// External Dear ImGui overlay + ESP drawing
+// External Dear ImGui overlay
 #include "gui.hpp"
 #include "overlay_draw.hpp"
 #include "../core/shared_config.hpp"
-#include "../core/memory.hpp"
 #include "../core/offsets.hpp"
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
@@ -27,9 +26,7 @@ bool IsKeyDown(KeySym key) {
 
 int main() {
     if (!CreateShared()) return 1;
-    if (!g_off.Load("offsets.json")) {
-        // fallbacks already in struct
-    }
+    g_off.Load("offsets.json");
 
     if (!glfwInit()) return 1;
 
@@ -63,11 +60,7 @@ int main() {
     bool lastDelete = false;
     auto lastTime = std::chrono::steady_clock::now();
 
-    // for overlay we need client base from the game process
-    // since we are external we approximate via shared status for now
-    // full external read would need process_vm_readv — kept simple
-
-    while (!glfwWindowShouldClose(window) && g_cfg->running) {
+    while (!glfwWindowShouldClose(window) && g_cfg && g_cfg->running) {
         glfwPollEvents();
 
         bool insertDown = IsKeyDown(XK_Insert);
@@ -93,8 +86,6 @@ int main() {
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
-        // ESP drawing happens in injected side for now;
-        // FOV circle always available from menu side
         int w, h;
         glfwGetFramebufferSize(window, &w, &h);
         overlay::DrawFOVCircle(g_cfg->aimFov.load(), (float)w, (float)h);

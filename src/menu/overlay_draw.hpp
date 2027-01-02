@@ -5,6 +5,7 @@
 #include "../core/offsets.hpp"
 #include "../features/esp.hpp"
 #include <cmath>
+#include <algorithm>
 #include <vector>
 
 namespace overlay {
@@ -28,7 +29,6 @@ inline bool WorldToScreen(const features::Vector& world, ScreenPos& out, const f
 
 inline void DrawFOVCircle(float fov, float width, float height) {
     if (!g_cfg || !g_cfg->silentAim) return;
-    // approximate screen radius from FOV (simple)
     float radius = (fov / 90.f) * (height * 0.45f);
     ImVec2 center(width * 0.5f, height * 0.5f);
     ImGui::GetBackgroundDrawList()->AddCircle(center, radius, IM_COL32(255, 80, 80, 120), 64, 1.5f);
@@ -45,8 +45,7 @@ inline void DrawBox(const ScreenPos& top, const ScreenPos& bottom, ImU32 col) {
 
 inline void DrawHealthBar(const ScreenPos& top, const ScreenPos& bottom, int hp, int maxHp = 100) {
     float h = bottom.y - top.y;
-    float w = h * 0.45f;
-    float x = top.x - w * 0.5f - 6.f;
+    float x = top.x - (h * 0.45f) * 0.5f - 6.f;
     float filled = h * (std::clamp(hp, 0, maxHp) / (float)maxHp);
     ImU32 bg = IM_COL32(20, 20, 20, 180);
     ImU32 fg = hp > 50 ? IM_COL32(40, 220, 80, 220) : (hp > 25 ? IM_COL32(220, 180, 40, 220) : IM_COL32(220, 50, 50, 220));
@@ -61,13 +60,12 @@ inline void DrawSnapline(const ScreenPos& feet, float width, float height, ImU32
         col, 1.2f);
 }
 
-// bone connections for skeleton (legacy CSGO bone ids)
 static const int bonePairs[][2] = {
-    {8, 7}, {7, 6}, {6, 5},          // head-neck-spine
-    {6, 11}, {11, 12}, {12, 13},     // left arm
-    {6, 4},  {4, 3},  {3, 2},        // right arm approx
-    {5, 39}, {39, 40}, {40, 41},     // left leg
-    {5, 70}, {70, 71}, {71, 72}      // right leg
+    {8, 7}, {7, 6}, {6, 5},
+    {6, 11}, {11, 12}, {12, 13},
+    {6, 4},  {4, 3},  {3, 2},
+    {5, 39}, {39, 40}, {40, 41},
+    {5, 70}, {70, 71}, {71, 72}
 };
 
 inline void DrawSkeleton(uintptr_t ent, const float* matrix, float width, float height, ImU32 col) {
@@ -86,7 +84,6 @@ inline void RenderEspOverlay(uintptr_t clientBase, float width, float height) {
     if (!g_cfg || !g_cfg->espEnabled) return;
 
     float matrix[16];
-    // view matrix is 4x4 float at dwViewMatrix
     for (int i = 0; i < 16; ++i)
         matrix[i] = mem::Read<float>(clientBase + g_off.dwViewMatrix + i * 4);
 
@@ -117,27 +114,16 @@ inline void RenderEspOverlay(uintptr_t clientBase, float width, float height) {
         bool spotted = mem::Read<bool>(ent + g_off.m_bSpotted);
         ImU32 col = spotted ? IM_COL32(50, 255, 80, 220) : IM_COL32(255, 60, 60, 220);
 
-        if (g_cfg->boxEsp)
-            DrawBox(headS, feetS, col);
-
-        if (g_cfg->healthBar)
-            DrawHealthBar(headS, feetS, hp);
-
-        if (g_cfg->snaplines)
-            DrawSnapline(feetS, width, height, col);
-
-        if (g_cfg->skeletonEsp)
-            DrawSkeleton(ent, matrix, width, height, col);
+        if (g_cfg->boxEsp) DrawBox(headS, feetS, col);
+        if (g_cfg->healthBar) DrawHealthBar(headS, feetS, hp);
+        if (g_cfg->snaplines) DrawSnapline(feetS, width, height, col);
+        if (g_cfg->skeletonEsp) DrawSkeleton(ent, matrix, width, height, col);
 
         if (g_cfg->distanceEsp || g_cfg->nameTags) {
-            float dist = (origin - localOrigin).Length() * 0.0254f; // units to meters approx
-            char buf[64];
-            if (g_cfg->nameTags && g_cfg->distanceEsp)
-                snprintf(buf, sizeof(buf), "[%.0fm]", dist);
-            else if (g_cfg->distanceEsp)
+            float dist = (origin - localOrigin).Length() * 0.0254f;
+            char buf[64] = {};
+            if (g_cfg->distanceEsp)
                 snprintf(buf, sizeof(buf), "%.0fm", dist);
-            else
-                buf[0] = 0;
             if (buf[0])
                 ImGui::GetBackgroundDrawList()->AddText(ImVec2(headS.x - 15, headS.y - 16), col, buf);
         }

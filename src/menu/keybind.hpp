@@ -1,6 +1,7 @@
 #pragma once
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
+#include <X11/XKBlib.h>
 #include <string>
 #include <unordered_map>
 
@@ -20,7 +21,7 @@ inline std::unordered_map<int, const char*> keyNames = {
     {XK_u, "U"}, {XK_v, "V"}, {XK_w, "W"}, {XK_x, "X"}, {XK_y, "Y"}, {XK_z, "Z"},
     {XK_1, "1"}, {XK_2, "2"}, {XK_3, "3"}, {XK_4, "4"}, {XK_5, "5"},
     {XK_6, "6"}, {XK_7, "7"}, {XK_8, "8"}, {XK_9, "9"}, {XK_0, "0"},
-    {XK_Mouse_Button1, "M1"}, {XK_Mouse_Button2, "M2"}, {XK_Mouse_Button3, "M3"}
+    {XK_Pointer_Button1, "M1"}, {XK_Pointer_Button2, "M2"}, {XK_Pointer_Button3, "M3"}
 };
 
 inline const char* Name(int keysym) {
@@ -29,8 +30,6 @@ inline const char* Name(int keysym) {
     return "?";
 }
 
-// returns keysym when a key is pressed, 0 otherwise
-// call every frame while waiting for bind
 inline int Capture() {
     Display* dpy = XOpenDisplay(nullptr);
     if (!dpy) return 0;
@@ -38,7 +37,7 @@ inline int Capture() {
     XQueryKeymap(dpy, keys);
     for (int kc = 8; kc < 256; ++kc) {
         if (keys[kc / 8] & (1 << (kc % 8))) {
-            KeySym ks = XKeycodeToKeysym(dpy, kc, 0);
+            KeySym ks = XkbKeycodeToKeysym(dpy, kc, 0, 0);
             if (ks != NoSymbol && ks != XK_Insert && ks != XK_Delete) {
                 XCloseDisplay(dpy);
                 return (int)ks;
@@ -50,7 +49,7 @@ inline int Capture() {
 }
 
 inline bool Down(int keysym) {
-    if (keysym == 0) return true; // always
+    if (keysym == 0) return true;
     Display* dpy = XOpenDisplay(nullptr);
     if (!dpy) return false;
     char keys[32];
